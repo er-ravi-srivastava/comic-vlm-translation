@@ -105,7 +105,10 @@ def run_inference_single_unit(
 
     elif condition == "mismatched_image":
         if all_image_paths:
-            applied_image_path = sample_mismatched_image(unit["unit_id"], all_image_paths)
+            current_img = unit.get("panel_image_path")
+            other_paths = [p for p in all_image_paths if p != current_img]
+            candidate_pool = other_paths if other_paths else all_image_paths
+            applied_image_path = sample_mismatched_image(unit["unit_id"], candidate_pool)
             if os.path.exists(applied_image_path):
                 image_input = load_image(applied_image_path)
 
@@ -185,33 +188,52 @@ def main():
         except Exception as e:
             print(f"[W&B Warning] Could not initialize W&B ({e}). Continuing in local logging mode.")
 
-    # Sample unit for execution
-    sample_unit = {
-        "unit_id": "dcm_black_terror_p04_pan02_b01",
-        "gold_transcription": "Look out, Bob! He has a knife!",
-        "previous_context": "Behind you!",
-        "next_context": "I got him!",
-        "panel_image_path": "data/crops/sample_panel.jpg",
-        "text_image_relation": "necessary",
-        "phenomena": ["gender", "deixis"]
-    }
+    # Load units from --data JSON if available, otherwise fall back to a sample unit
+    if os.path.exists(args.data):
+        with open(args.data, "r", encoding="utf-8") as f:
+            units = json.load(f)
+        print(f"[Dataset] Loaded {len(units)} unit(s) from {args.data}")
+    else:
+        print(f"[Dataset Warning] {args.data} not found; using built-in sample unit.")
+        units = [{
+            "unit_id": "dcm_black_terror_p04_pan02_b01",
+            "gold_transcription": "Look out, Bob! He has a knife!",
+            "previous_context": "Behind you!",
+            "next_context": "I got him!",
+            "panel_image_path": "data/crops/sample_panel.jpg",
+            "text_image_relation": "necessary",
+            "phenomena": ["gender", "deixis"]
+        }]
+
+    all_image_paths = sorted({
+        u["panel_image_path"] for u in units if u.get("panel_image_path")
+    })
 
     all_results = {}
     table_rows = []
 
     for cond in args.conditions:
         print(f"--> Running condition: {cond}...")
-        result = run_inference_single_unit(args.model, sample_unit, cond, args.target_lang)
-        all_results[cond] = [result]
+        cond_results = []
+        for unit in units:
+            result = run_inference_single_unit(
+                args.model,
+                unit,
+                cond,
+                args.target_lang,
+                all_image_paths=all_image_paths,
+            )
+            cond_results.append(result)
 
-        table_rows.append([
-            result["unit_id"],
-            result["source_text"],
-            cond,
-            result["hypothesis"],
-            result["text_image_relation"],
-            ", ".join(result["phenomena"])
-        ])
+            table_rows.append([
+                result["unit_id"],
+                result["source_text"],
+                cond,
+                result["hypothesis"],
+                result["text_image_relation"],
+                ", ".join(result["phenomena"])
+            ])
+        all_results[cond] = cond_results
 
     output_path = os.path.join(args.output_dir, "predictions.json")
     with open(output_path, "w", encoding="utf-8") as f:

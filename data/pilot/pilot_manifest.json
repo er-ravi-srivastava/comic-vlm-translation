@@ -1,0 +1,280 @@
+{
+  "project": "comic-vlm-translation",
+  "phase": "pilot",
+  "genre": "Romance",
+  "primary_pilot_story": "forbidden_glamour",
+  "source_drive_folder": "https://drive.google.com/drive/folders/1UOh--iZcObF_JBCk0dE37fqvH7QWiGX0?usp=sharing",
+  "notes": "Three shortlisted public-domain Romance stories from Comic Book Plus for initial pipeline and method validation. None of the three stories contains sound effects; onomatopoeia/SFX will be covered in a subsequent story.",
+  "stories": [
+    {
+      "story_id": "forbidden_glamour",
+      "title": "Forbidden Glamour",
+      "genre": "Romance",
+      "issue_title": "Complete Love Magazine #186 (v31 #5)",
+      "publication_date": "Nov 1955",
+      "source_platform": "Comic Book Plus",
+      "comicbookplus_url": "https://comicbookplus.com/?dlid=61040",
+      "gdrive_file_id": "11AiIjI4kp1JP75ge6H3MucnxOfBSg_3V",
+      "raw_cbz_filename": "Complete_Love_Magazine_v31__5__186__soothsayr_movielover_Novus_.cbz",
+      "scan_range": {
+        "start": 3,
+        "end": 9,
+        "pattern": "scan{num:02d}.jpg"
+      },
+      "estimated_text_units": "75-80",
+      "has_sound_effects": false,
+      "preferred_for_pilot": true,
+      "annotations_file": "data/annotations/pilot_forbidden_glamour.json",
+      "linguistic_and_visual_notes": {
+        "strengths": [
+          "Widest range of tu/vous address situations (friends, parents, detectives, a boss, romantic partner)"
+        ],
+        "challenges": [
+          "Scans are slightly yellowed"
+        ],
+        "phenomena_present": [
+          "address_form",
+          "gender",
+          "deixis"
+        ]
+      },
+      "page_count": 7,
+      "pages": [
+        {
+          "story_page": 1,
+          "scan_filename": "scan03.jpg",
+          "path": "data/pilot/forbidden_glamour/pages/scan03.jpg",
+          "width": 1548,
+          "height": 2362,
+          "size_bytes": 890328
+        },
+        {
+          "story_page": 2,
+          "scan_filename": "scan04.jpg",
+          "path": "data/pilot/forbidden_glamour/pages/scan04.jpg",
+          "width": 1581,
+          "height": 2375,
+          "size_bytes": 971882
+        },
+        {
+          "story_page": 3,
+          "scan_filename": "scan05.jpg",
+          "path": "data/pilot/forbidden_glamour/pages/scan05.jpg",
+          "width": 1551,
+          "height": 2386,
+          "size_bytes": 974643
+        },
+        {
+          "story_page": 4,
+          "scan_filename": "scan06.jpg",
+          "path": "data/pilot/forbidden_glamour/pages/scan06.jpg",
+          "width": 1571,
+          "height": 2371,
+          "size_bytes": 996393
+        },
+        {
+          "story_page": 5,
+          "scan_filename": "scan07.jpg",
+          "path": "data/pilot/forbidden_glamour/pages/scan07.jpg",
+          "width": 1561,
+          "height": 2435,
+          "size_bytes": 909746
+        },
+        {
+          "story_page": 6,
+          "scan_filename": "scan08.jpg",
+          "path": "data/pilot/forbidden_glamour/pages/scan08.jpg",
+          "width": 1564,
+          "height": 2370,
+          "size_bytes": 906241
+        },
+        {
+          "story_page": 7,
+          "scan_filename": "scan09.jpg",
+          "path": "data/pilot/forbidden_glamour/pages/scan09.jpg",
+          "width": 1540,
+          "height": 2398,
+          "size_bytes": 959133
+        }
+      ]
+    },
+    {
+      "story_id": "nice_respectable_romance",
+      "title": "Nice Respectable Romance",
+      "genre": "Romance",
+      "issue_title": "Romantic Confessions v2 #1",
+      "publication_date": "Apr 1951",
+      "source_platform": "Comic Book Plus",
+      "comicbookplus_url": "https://comicbookplus.com/?dlid=40117",
+      "gdrive_file_id": "1C_4219L_JcYcXG9l9RCcy7oT4hLeG_FF",
+      "raw_cbz_filename": "Romantic_Confessions_v02_001__soothsayr_movielover_Novus_.cbz",
+      "scan_range": {
+        "start": 26,
+        "end": 32,
+        "pattern": "scan{num:02d}.jpg"
+      },
+      "estimated_text_units": "95-100",
+      "has_sound_effects": false,
+      "preferred_for_pilot": false,
+      "annotations_file": null,
+      "linguistic_and_visual_notes": {
+        "strengths": [
+          "Clean scans",
+          "Many gender agreement cases"
+        ],
+        "challenges": [
+          "Longest of the three stories",
+          "Tricky cases: speech outside balloons, a play within the play"
+        ],
+        "phenomena_present": [
+          "gender",
+          "address_form"
+        ]
+      },
+      "page_count": 7,
+      "pages": [
+        {
+          "story_page": 1,
+          "scan_filename": "scan26.jpg",
+          "path": "data/pilot/nice_respectable_romance/pages/scan26.jpg",
+          "width": 1627,
+          "height": 2311,
+          "size_bytes": 1158116
+        },
+        {
+          "story_page": 2,
+          "scan_filename": "scan27.jpg",
+          "path": "data/pilot/nice_respectable_romance/pages/scan27.jpg",
+          "width": 1606,
+          "height": 2260,
+          "size_bytes": 1237065
+        },
+        {
+          "story_page": 3,
+          "scan_filename": "scan28.jpg",
+          "path": "data/pilot/nice_respectable_romance/pages/scan28.jpg",
+          "width": 1620,
+          "height": 2279,
+          "size_bytes": 1177615
+        },
+        {
+          "story_page": 4,
+          "scan_filename": "scan29.jpg",
+          "path": "data/pilot/nice_respectable_romance/pages/scan29.jpg",
+          "width": 1617,
+          "height": 2258,
+          "size_bytes": 1309760
+        },
+        {
+          "story_page": 5,
+          "scan_filename": "scan30.jpg",
+          "path": "data/pilot/nice_respectable_romance/pages/scan30.jpg",
+          "width": 1609,
+          "height": 2284,
+          "size_bytes": 1170716
+        },
+        {
+          "story_page": 6,
+          "scan_filename": "scan31.jpg",
+          "path": "data/pilot/nice_respectable_romance/pages/scan31.jpg",
+          "width": 1604,
+          "height": 2256,
+          "size_bytes": 1374401
+        },
+        {
+          "story_page": 7,
+          "scan_filename": "scan32.jpg",
+          "path": "data/pilot/nice_respectable_romance/pages/scan32.jpg",
+          "width": 1663,
+          "height": 2303,
+          "size_bytes": 1212853
+        }
+      ]
+    },
+    {
+      "story_id": "and_now_too_late",
+      "title": "...And Now Too Late...",
+      "genre": "Romance",
+      "issue_title": "Romantic Confessions v2 #2",
+      "publication_date": "Jun 1951",
+      "source_platform": "Comic Book Plus",
+      "comicbookplus_url": "https://comicbookplus.com/?dlid=40139",
+      "gdrive_file_id": "1k6iwYvkx4n4ZPuaL1iYwYxpdnfLVXMb8",
+      "raw_cbz_filename": "Romantic_Confessions_v02_002__soothsayr_movielover_Novus_.cbz",
+      "scan_range": {
+        "start": 24,
+        "end": 29,
+        "pattern": "scan{num:02d}.jpg"
+      },
+      "estimated_text_units": "70",
+      "has_sound_effects": false,
+      "preferred_for_pilot": false,
+      "annotations_file": null,
+      "linguistic_and_visual_notes": {
+        "strengths": [
+          "Image-dependent gender agreement (e.g., \"I'm sorry\" said by both a man and a woman)",
+          "Speaker attribution cases"
+        ],
+        "challenges": [
+          "Text drawn inside the image (e.g., wedding invitation)",
+          "Decorative capital drop-cap letters in captions"
+        ],
+        "phenomena_present": [
+          "gender",
+          "address_form"
+        ]
+      },
+      "page_count": 6,
+      "pages": [
+        {
+          "story_page": 1,
+          "scan_filename": "scan24.jpg",
+          "path": "data/pilot/and_now_too_late/pages/scan24.jpg",
+          "width": 1618,
+          "height": 2287,
+          "size_bytes": 1084999
+        },
+        {
+          "story_page": 2,
+          "scan_filename": "scan25.jpg",
+          "path": "data/pilot/and_now_too_late/pages/scan25.jpg",
+          "width": 1611,
+          "height": 2286,
+          "size_bytes": 1244164
+        },
+        {
+          "story_page": 3,
+          "scan_filename": "scan26.jpg",
+          "path": "data/pilot/and_now_too_late/pages/scan26.jpg",
+          "width": 1618,
+          "height": 2327,
+          "size_bytes": 1226846
+        },
+        {
+          "story_page": 4,
+          "scan_filename": "scan27.jpg",
+          "path": "data/pilot/and_now_too_late/pages/scan27.jpg",
+          "width": 1605,
+          "height": 2285,
+          "size_bytes": 1209853
+        },
+        {
+          "story_page": 5,
+          "scan_filename": "scan28.jpg",
+          "path": "data/pilot/and_now_too_late/pages/scan28.jpg",
+          "width": 1588,
+          "height": 2318,
+          "size_bytes": 1203829
+        },
+        {
+          "story_page": 6,
+          "scan_filename": "scan29.jpg",
+          "path": "data/pilot/and_now_too_late/pages/scan29.jpg",
+          "width": 1623,
+          "height": 2310,
+          "size_bytes": 1221857
+        }
+      ]
+    }
+  ]
+}

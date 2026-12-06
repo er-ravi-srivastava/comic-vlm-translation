@@ -143,9 +143,16 @@ comic-vlm-translation/
 │   └── prompts.yaml            # Standardized prompts across all 4 visual conditions
 │
 ├── data/
-│   ├── raw/                    # Raw comic scans (Digital Comic Museum Golden Age)
-│   ├── annotations/            # JSON annotations (bubble coordinates, gold text, labels)
-│   │   └── curated_benchmark_500.json # Benchmark dataset with multimodal phenomena
+│   ├── raw/                    # Full-issue .cbz archives (gitignored)
+│   ├── pilot/                  # Extracted pilot story pages & pilot_manifest.json
+│   │   ├── pilot_manifest.json
+│   │   ├── forbidden_glamour/pages/          # Scans 03–09 (7 pages, primary pilot)
+│   │   ├── nice_respectable_romance/pages/   # Scans 26–32 (7 pages)
+│   │   └── and_now_too_late/pages/           # Scans 24–29 (6 pages)
+│   ├── annotations/            # JSON annotations (transcriptions, coordinates, labels)
+│   │   ├── pilot_forbidden_glamour.json      # 79 transcribed units (pending MQM/relation labels)
+│   │   ├── pilot_samples.json                # 12-unit quick-test slice from Forbidden Glamour
+│   │   └── curated_benchmark_500.json        # Benchmark schema sample / target file
 │   └── crops/                  # Extracted panel crops and bubble regions
 │
 ├── scripts/
@@ -175,6 +182,26 @@ comic-vlm-translation/
 ├── requirements.txt
 ├── LICENSE
 └── README.md
+```
+
+---
+
+## 📚 Pilot Data (Romance Genre)
+
+Three public-domain Golden Age **Romance** stories from [Comic Book Plus](https://comicbookplus.com/) have been shortlisted to test the method and pipeline prior to large-scale multi-genre annotation. Full-issue `.cbz` archives are hosted in the [shared Google Drive folder](https://drive.google.com/drive/folders/1UOh--iZcObF_JBCk0dE37fqvH7QWiGX0?usp=sharing) and indexed in [`data/pilot/pilot_manifest.json`](data/pilot/pilot_manifest.json).
+
+| Story Title | Issue & Date | Scans | Pages | Est. Text Units | Key Phenomena & Notes |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **"Forbidden Glamour"** *(Primary Pilot)* | *Complete Love Magazine* #186 (Nov 1955) · [dlid=61040](https://comicbookplus.com/?dlid=61040) | `03–09` | 7 | ~75–80 (79 transcribed) | Widest range of *tu/vous* relations (friends, parents, detectives, boss, romantic partner); slightly yellowed scans. |
+| **"Nice Respectable Romance"** | *Romantic Confessions* v2 #1 (Apr 1951) · [dlid=40117](https://comicbookplus.com/?dlid=40117) | `26–32` | 7 | ~95–100 | Clean scans, rich gender agreements; longest story, includes speech outside balloons & a play-within-a-play. |
+| **"...And Now Too Late..."** | *Romantic Confessions* v2 #2 (Jun 1951) · [dlid=40139](https://comicbookplus.com/?dlid=40139) | `24–29` | 6 | ~70 | Image-dependent gender (e.g., *"I'm sorry"* spoken by both a man and a woman), speaker attribution, text drawn inside image, decorative drop-cap initials in captions. |
+
+> **Note on Sound Effects:** None of the three pilot stories contains sound effects/onomatopoeia; SFX coverage will be added in a subsequent story.
+
+### Re-extracting from `.cbz` Archives (Optional)
+The 20 story page scans are already committed under `data/pilot/*/pages/`, and all 79 transcribed text units for *Forbidden Glamour* are available in [`data/annotations/pilot_forbidden_glamour.json`](data/annotations/pilot_forbidden_glamour.json). To re-download the full `.cbz` archives into `data/raw/` and re-extract pages locally:
+```bash
+python -m src.dataset.dcm_extractor --download
 ```
 
 ---
@@ -291,7 +318,7 @@ python -m src.evaluation.llm_judge \
 ---
 
 ## 📜 Declarations & Ethics
-- **Data Source:** Public domain Golden Age comic books from the Digital Comic Museum (c. 1938–1956), verified for non-renewal under US copyright law. Titles overlapping with the CoMix benchmark are systematically filtered out.
+- **Data Source:** Public domain Golden Age comic books from Comic Book Plus (pilot Romance issues, 1951–1955) and the Digital Comic Museum (c. 1938–1956), verified for non-renewal under US copyright law. Titles overlapping with the CoMix benchmark are systematically filtered out.
 - **Human Annotation:** Conducted under strict MQM guidelines with explicit tracking of multimodal ambiguity.
 
 ---

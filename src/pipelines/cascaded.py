@@ -101,31 +101,42 @@ def main():
     print(f"Target Language: {args.target_lang.upper()}")
     print("=" * 70)
 
-    # Sample unit illustrating the two conditions
-    sample_unit = {
-        "unit_id": "sample_001",
-        "gold_transcription": "Halt! Who goes there?",
-        "bubble_image_path": "data/crops/bubble_001.jpg"
-    }
+    # Load dataset units if --data exists, otherwise fall back to sample unit
+    if os.path.exists(args.data):
+        with open(args.data, "r", encoding="utf-8") as f:
+            units = json.load(f)
+        print(f"[Dataset] Loaded {len(units)} unit(s) from {args.data}")
+    else:
+        print(f"[Dataset Warning] {args.data} not found; using built-in sample unit.")
+        units = [{
+            "unit_id": "sample_001",
+            "gold_transcription": "Halt! Who goes there?",
+            "bubble_image_path": "data/crops/bubble_001.jpg"
+        }]
 
-    # Pipeline A: Cascaded (OCR text -> MT)
-    ocr_text = perform_ocr_on_bubble(sample_unit["bubble_image_path"], ocr_engine=args.ocr)
-    pipeline_a_trans = translate_text(ocr_text, target_lang=args.target_lang, mt_model=args.mt)
+    pipeline_a_results = []
+    pipeline_b_results = []
 
-    # Pipeline B: Oracle Cascaded (Gold text -> MT)
-    pipeline_b_oracle = translate_text(sample_unit["gold_transcription"], target_lang=args.target_lang, mt_model=args.mt)
+    for unit in units:
+        img_path = unit.get("bubble_image_path") or unit.get("panel_image_path") or ""
+        ocr_text = perform_ocr_on_bubble(img_path, ocr_engine=args.ocr)
+        pipeline_a_trans = translate_text(ocr_text, target_lang=args.target_lang, mt_model=args.mt)
+        pipeline_b_oracle = translate_text(unit["gold_transcription"], target_lang=args.target_lang, mt_model=args.mt)
 
-    results = {
-        "pipeline_a_cascaded": [{
-            "unit_id": sample_unit["unit_id"],
+        pipeline_a_results.append({
+            "unit_id": unit["unit_id"],
             "ocr_text": ocr_text,
             "translation": pipeline_a_trans
-        }],
-        "pipeline_b_oracle": [{
-            "unit_id": sample_unit["unit_id"],
-            "gold_text": sample_unit["gold_transcription"],
+        })
+        pipeline_b_results.append({
+            "unit_id": unit["unit_id"],
+            "gold_text": unit["gold_transcription"],
             "translation": pipeline_b_oracle
-        }]
+        })
+
+    results = {
+        "pipeline_a_cascaded": pipeline_a_results,
+        "pipeline_b_oracle": pipeline_b_results
     }
 
     output_file = os.path.join(args.output_dir, "cascaded_results.json")
