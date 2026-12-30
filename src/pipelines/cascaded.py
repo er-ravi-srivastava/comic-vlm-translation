@@ -22,11 +22,9 @@ Scientific Motivation (RQ3):
 import argparse
 import json
 import os
-from typing import Dict, Any, List
-from PIL import Image
 
 
-def perform_ocr_on_bubble(bubble_image_path: str, ocr_engine: str = "manga-ocr") -> str:
+def perform_ocr_on_bubble(bubble_image_path: str, ocr_engine: str = "manga-ocr", dry_run: bool = False) -> str:
     """
     Extracts transcribed text from a cropped speech bubble image.
 
@@ -38,7 +36,7 @@ def perform_ocr_on_bubble(bubble_image_path: str, ocr_engine: str = "manga-ocr")
         The extracted dialogue string.
     """
     if not os.path.exists(bubble_image_path):
-        return "[OCR Error: Image not found]"
+        raise FileNotFoundError(f"Bubble image not found: {bubble_image_path}")
 
     # In production with manga-ocr installed:
     #   from manga_ocr import MangaOcr
@@ -46,14 +44,16 @@ def perform_ocr_on_bubble(bubble_image_path: str, ocr_engine: str = "manga-ocr")
     #   text = mocr(Image.open(bubble_image_path))
     #   return text
 
-    # Friendly placeholder for dry-run testing
+    if not dry_run:
+        raise NotImplementedError(f"OCR with '{ocr_engine}' is not implemented; use --dry_run.")
     return "Extracted OCR text placeholder from bubble."
 
 
 def translate_text(
     source_text: str,
     target_lang: str = "es",
-    mt_model: str = "meta-llama/Llama-3.1-8B-Instruct"
+    mt_model: str = "meta-llama/Llama-3.1-8B-Instruct",
+    dry_run: bool = False
 ) -> str:
     """
     Translates extracted speech bubble dialogue using a text-only MT model or LLM.
@@ -69,19 +69,21 @@ def translate_text(
     lang_name = "Spanish" if target_lang.lower() == "es" else "French"
     
     # Prompt for text-only machine translation
-    prompt = (
+    prompt = (  # noqa: F841 - used once inference is implemented
         f"You are a professional comic translator. Translate this comic dialogue into natural {lang_name}:\n"
         f"Dialogue: \"{source_text}\"\n"
         f"Provide ONLY the translation:"
     )
 
     # In production: run Llama-3.1-8B or NLLB-200-3.3B
+    if not dry_run:
+        raise NotImplementedError(f"MT with '{mt_model}' is not implemented; use --dry_run.")
     return f"[{target_lang.upper()} translation of: '{source_text}']"
 
 
 def main():
     parser = argparse.ArgumentParser(description="Cascaded Comic Translation Runner (OCR -> MT)")
-    parser.add_argument("--data", type=str, default="data/annotations/sample.json",
+    parser.add_argument("--data", type=str, default="data/annotations/pilot_samples.json",
                         help="Path to annotations JSON file.")
     parser.add_argument("--ocr", type=str, default="manga-ocr", choices=["manga-ocr", "paddleocr"],
                         help="OCR engine for speech bubble text recognition.")
@@ -91,7 +93,11 @@ def main():
                         help="Target language ('es' for Spanish, 'fr' for French).")
     parser.add_argument("--output_dir", type=str, default="outputs/cascaded",
                         help="Directory to save pipeline outputs.")
+    parser.add_argument("--dry_run", action="store_true",
+                        help="Write clearly marked placeholder output instead of running models.")
     args = parser.parse_args()
+    if not os.path.exists(args.data):
+        parser.error(f"dataset not found: {args.data}")
 
     os.makedirs(args.output_dir, exist_ok=True)
     print("=" * 70)
@@ -101,27 +107,18 @@ def main():
     print(f"Target Language: {args.target_lang.upper()}")
     print("=" * 70)
 
-    # Load dataset units if --data exists, otherwise fall back to sample unit
-    if os.path.exists(args.data):
-        with open(args.data, "r", encoding="utf-8") as f:
-            units = json.load(f)
-        print(f"[Dataset] Loaded {len(units)} unit(s) from {args.data}")
-    else:
-        print(f"[Dataset Warning] {args.data} not found; using built-in sample unit.")
-        units = [{
-            "unit_id": "sample_001",
-            "gold_transcription": "Halt! Who goes there?",
-            "bubble_image_path": "data/crops/bubble_001.jpg"
-        }]
+    with open(args.data, "r", encoding="utf-8") as f:
+        units = json.load(f)
+    print(f"[Dataset] Loaded {len(units)} unit(s) from {args.data}")
 
     pipeline_a_results = []
     pipeline_b_results = []
 
     for unit in units:
         img_path = unit.get("bubble_image_path") or unit.get("panel_image_path") or ""
-        ocr_text = perform_ocr_on_bubble(img_path, ocr_engine=args.ocr)
-        pipeline_a_trans = translate_text(ocr_text, target_lang=args.target_lang, mt_model=args.mt)
-        pipeline_b_oracle = translate_text(unit["gold_transcription"], target_lang=args.target_lang, mt_model=args.mt)
+        ocr_text = perform_ocr_on_bubble(img_path, ocr_engine=args.ocr, dry_run=args.dry_run)
+        pipeline_a_trans = translate_text(ocr_text, target_lang=args.target_lang, mt_model=args.mt, dry_run=args.dry_run)
+        pipeline_b_oracle = translate_text(unit["gold_transcription"], target_lang=args.target_lang, mt_model=args.mt, dry_run=args.dry_run)
 
         pipeline_a_results.append({
             "unit_id": unit["unit_id"],
@@ -135,6 +132,7 @@ def main():
         })
 
     results = {
+        "is_placeholder": args.dry_run,
         "pipeline_a_cascaded": pipeline_a_results,
         "pipeline_b_oracle": pipeline_b_results
     }
@@ -143,7 +141,7 @@ def main():
     with open(output_file, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2, ensure_ascii=False)
 
-    print(f"[SUCCESS] Results written to: {output_file}")
+    print(f"[{'DRY RUN - placeholder output' if args.dry_run else 'SUCCESS'}] Results written to: {output_file}")
 
 
 if __name__ == "__main__":

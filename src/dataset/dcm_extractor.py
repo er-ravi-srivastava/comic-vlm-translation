@@ -53,10 +53,12 @@ def download_gdrive_file(file_id: str, dest_path: str) -> None:
 
 def _write_stream(response: Any, dest_path: str) -> None:
     """Streams an HTTP response body to disk."""
-    with open(dest_path, "wb") as f:
+    part_path = dest_path + ".part"  # an interrupted download must not look complete
+    with open(part_path, "wb") as f:
         for chunk in response.iter_content(chunk_size=1024 * 1024):
             if chunk:
                 f.write(chunk)
+    os.replace(part_path, dest_path)
 
 
 def extract_story_pages(

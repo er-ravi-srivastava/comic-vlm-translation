@@ -13,6 +13,8 @@ Implementation repository and experimental evaluation suite for the paper:
 
 ---
 
+> **⚠️ Project status:** Model inference (VLM, OCR, MT) and the LLM judge are **not implemented yet**; `--dry_run` writes placeholder text to exercise the pipeline. Scoring (chrF++, COMET-Kiwi, bootstrap) runs on real predictions only. This repository does not yet contain results for RQ1–RQ4.
+
 ## 📌 1. Overview & Research Objectives
 
 While recent studies demonstrate that visual context improves machine translation of comics and manga when scored by standard automatic metrics, critical open questions remain:
@@ -152,7 +154,7 @@ comic-vlm-translation/
 │   ├── annotations/            # JSON annotations (transcriptions, coordinates, labels)
 │   │   ├── pilot_forbidden_glamour.json      # 79 transcribed units (pending MQM/relation labels)
 │   │   ├── pilot_samples.json                # 12-unit quick-test slice from Forbidden Glamour
-│   │   └── curated_benchmark_500.json        # Benchmark schema sample / target file
+│   │   └── curated_benchmark_500.json        # 6-unit schema sample (not the full 500)
 │   └── crops/                  # Extracted panel crops and bubble regions
 │
 ├── scripts/
@@ -165,20 +167,17 @@ comic-vlm-translation/
 │   │   └── dcm_extractor.py     # Comic CBZ unpacker & panel slicer
 │   │
 │   ├── pipelines/
-│   │   ├── cascaded.py          # OCR -> MT pipeline runner
-│   │   ├── oracle_cascaded.py   # Gold text -> MT runner
+│   │   ├── cascaded.py          # OCR -> MT and gold text -> MT runner
 │   │   └── vlm_end_to_end.py    # Multi-condition VLM inference runner
 │   │
 │   ├── evaluation/
-│   │   ├── compute_metrics.py   # COMET-Kiwi, chrF, BLEU evaluation & bootstrap stats
-│   │   ├── llm_judge.py         # Text & Multimodal LLM MQM-style evaluator
-│   │   └── stats_analysis.py    # Bootstrap significance & mixed-effects models
+│   │   ├── compute_metrics.py   # COMET-Kiwi, chrF++ & bootstrap stats
+│   │   └── llm_judge.py         # Text & Multimodal LLM judge (placeholder)
 │   │
 │   └── utils/
-│       ├── image_transforms.py  # Noise generator & mismatched image sampler
-│       └── mqm_scorer.py        # Severity penalty calculator and aggregator
+│       └── image_transforms.py  # Noise generator & mismatched image sampler
 │
-├── run_benchmark.py            # Primary 1-command benchmark runner (computes Tables 1-4 & W&B sync)
+├── run_benchmark.py            # Scores predictions across the visual conditions (RQ1)
 ├── requirements.txt
 ├── LICENSE
 └── README.md
@@ -222,97 +221,26 @@ venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### B. One-Command Publication Benchmark Run
-To compute all four research questions and immediately stream publication-grade tables and charts to your **Weights & Biases** live dashboard:
-
+### B. Try the pipeline (no GPU needed)
 ```bash
-# Authenticate W&B once (if not already set in environment)
-wandb login
-
-# Execute benchmark and live sync key paper metrics
-python run_benchmark.py --wandb
+python -m src.pipelines.vlm_end_to_end --dry_run --output_dir outputs/dry_run
+python -m src.pipelines.cascaded --dry_run --output_dir outputs/dry_run
+python -m src.evaluation.llm_judge --dry_run --output_dir outputs/dry_run
 ```
+Dry-run output is marked `is_placeholder` and is rejected by the scorer.
 
-#### Running on University GPU Cluster via SLURM:
+### C. Score real predictions
+Once `generate_translation` in `src/pipelines/vlm_end_to_end.py` is implemented:
 ```bash
-# Submit full job to the HPC scheduler
-sbatch scripts/run_cluster_slurm.sh
-
-# Monitor status
-squeue -u $USER
+python -m src.pipelines.vlm_end_to_end --data data/annotations/pilot_samples.json
+python run_benchmark.py --data data/annotations/pilot_samples.json   # add --wandb to log
 ```
+COMET-Kiwi is a gated Hugging Face model: accept its licence and run `huggingface-cli login`, or pass `--no_comet`. chrF++ is reported only for units with a reference translation. p-values are uncorrected.
 
----
-
-### 📈 Key Paper Metrics Fetched & Logged to W&B:
-
-When you or any collaborator runs `python run_benchmark.py --wandb`, the following publication metrics are rendered in console and automatically logged to your W&B dashboard:
-
-1. **Table 1: RQ1 - Impact of Visual Context (Grounding & Adversarial Test):**
-   - Quality Estimation (`COMET-Kiwi`) & lexical accuracy (`chrF++`) across all 4 conditions:
-     - $C_1$: Text-Only
-     - $C_2$: Text + Correct Image
-     - $C_3$: Text + Mismatched Image (Adversarial)
-     - $C_4$: Text + Gaussian Noise / Blank
-   - Observed effect size ($\Delta_{C_2 - C_1}$) and paired bootstrap statistical significance ($p$-value).
-   - Adversarial degradation drop ($\Delta_{C_2 - C_3}$) proving true visual grounding.
-2. **Table 2: RQ2 - Phenomenon-Level Breakdown:**
-   - Accuracy and $\Delta$ gains over text-only across specific linguistic phenomena:
-     - *Gender Disambiguation* (unexpressed English pronouns resolved by visual cues)
-     - *Forms of Address* (*Tú/Usted* or *Tu/Vous* based on social hierarchy and uniforms)
-     - *Spatial Deixis* ("Look at this / that")
-     - *Number Agreement* (singular vs plural)
-     - *Onomatopoeia & Sound FX*
-3. **Table 3: RQ3 - Pipeline Breakdown & Error Attribution:**
-   - Comparison across:
-     - Pipeline A: Cascaded Real-World (`Bubble Detection` $\to$ `OCR` $\to$ `MT`)
-     - Pipeline B: Oracle Baseline (`Gold Text` $\to$ `MT`)
-     - Pipeline C: End-to-End Multimodal VLM (`Qwen2.5-VL`)
-   - Quantifies the performance drop caused by historical comic typefaces (OCR Character Error Rate).
-4. **Table 4: RQ4 - Evaluation Diagnostic Power & Blind Spot:**
-   - Detection rates of `[IMAGE-DEPENDENT-ERROR]` across:
-     - Human MQM (Gold standard)
-     - Multimodal VLM Judge (with visual panel access)
-     - Text-Only LLM Judge (demonstrates the evaluation blind spot)
-     - Automated Metric (`COMET-Kiwi`)
-
----
-
-### C. Running Individual Pipeline Components Manually (Optional)
+### D. Tests
 ```bash
-# 1. Login to Weights & Biases (optional for online dashboard tracking)
-wandb login
-
-# 2. Run End-to-End VLM across all 4 visual conditions with W&B logging
-python -m src.pipelines.vlm_end_to_end \
-    --model Qwen/Qwen2.5-VL-7B-Instruct \
-    --data data/annotations/pilot_samples.json \
-    --conditions text_only correct_image mismatched_image noise_image \
-    --target_lang es \
-    --output_dir outputs/qwen2.5_vl_7b/ \
-    --wandb
-
-# 3. Run Cascaded Baseline (OCR -> MT)
-python -m src.pipelines.cascaded \
-    --ocr paddleocr \
-    --mt meta-llama/Llama-3.1-8B-Instruct \
-    --data data/annotations/pilot_samples.json \
-    --output_dir outputs/cascaded/
-```
-
-### Running Evaluation & LLM Judge (with W&B metrics sync)
-```bash
-# Compute COMET-Kiwi, chrF, and bootstrap significance tests (logged to W&B)
-python -m src.evaluation.compute_metrics \
-    --hypotheses outputs/qwen2.5_vl_7b/predictions.json \
-    --gold data/annotations/pilot_samples.json \
-    --wandb
-
-# Run Multimodal LLM-as-a-Judge for Image-Dependent Errors
-python -m src.evaluation.llm_judge \
-    --judge gpt-4o \
-    --hypotheses outputs/qwen2.5_vl_7b/predictions.json \
-    --mode multimodal
+pip install pytest
+python -m pytest
 ```
 
 ---

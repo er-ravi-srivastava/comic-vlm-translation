@@ -19,9 +19,9 @@ Weights & Biases (W&B) Integration:
 """
 
 import argparse
+import glob
 import json
 import os
-import sys
 from typing import Dict, Any, List, Optional
 from PIL import Image
 
@@ -29,7 +29,8 @@ from PIL import Image
 from ..utils.image_transforms import (
     load_image,
     generate_gaussian_noise_image,
-    sample_mismatched_image
+    sample_mismatched_image,
+    stable_seed
 )
 
 # Optional W&B import with graceful fallback
@@ -75,20 +76,36 @@ def build_translation_prompt(source_text: str, surrounding_context: str, target_
         )
 
 
+def _load_required_image(unit: Dict[str, Any], path: Optional[str]) -> Image.Image:
+    """Loads an image, failing loudly: a missing image would silently become text-only."""
+    if not path or not os.path.exists(path):
+        raise FileNotFoundError(f"Image for unit {unit.get('unit_id')} not found: {path}")
+    return load_image(path)
+
+
+def generate_translation(model_name: str, prompt: str, image: Optional[Image.Image]) -> str:
+    """Runs the model. Not implemented yet, so it must not return made-up text."""
+    raise NotImplementedError(
+        f"Inference for '{model_name}' is not implemented. "
+        "Use --dry_run to exercise the pipeline with placeholder output."
+    )
+
+
 def run_inference_single_unit(
     model_name: str,
     unit: Dict[str, Any],
     condition: str,
     target_lang: str = "es",
-    all_image_paths: Optional[List[str]] = None
+    all_image_paths: Optional[List[str]] = None,
+    dry_run: bool = False
 ) -> Dict[str, Any]:
     """
     Processes a single speech bubble unit under one of the 4 visual conditions.
     """
     source_text = unit.get("gold_transcription", "")
-    prev_ctx = unit.get("previous_context", "")
-    next_ctx = unit.get("next_context", "")
-    surrounding_context = f"{prev_ctx} ... {next_ctx}".strip(" .")
+    # Fields may be null in the JSON; join only what exists so punctuation is preserved
+    context_parts = [unit.get("previous_context"), unit.get("next_context")]
+    surrounding_context = " ... ".join(c for c in context_parts if c)
 
     # Step 1: Resolve visual input based on condition
     image_input: Optional[Image.Image] = None
@@ -100,29 +117,30 @@ def run_inference_single_unit(
 
     elif condition == "correct_image":
         applied_image_path = unit.get("panel_image_path")
-        if applied_image_path and os.path.exists(applied_image_path):
-            image_input = load_image(applied_image_path)
+        image_input = _load_required_image(unit, applied_image_path)
 
     elif condition == "mismatched_image":
-        if all_image_paths:
-            current_img = unit.get("panel_image_path")
-            other_paths = [p for p in all_image_paths if p != current_img]
-            candidate_pool = other_paths if other_paths else all_image_paths
-            applied_image_path = sample_mismatched_image(unit["unit_id"], candidate_pool)
-            if os.path.exists(applied_image_path):
-                image_input = load_image(applied_image_path)
+        applied_image_path = sample_mismatched_image(
+            unit["unit_id"], unit.get("panel_image_path"), all_image_paths or []
+        )
+        image_input = _load_required_image(unit, applied_image_path)
 
     elif condition == "noise_image":
         applied_image_path = unit.get("panel_image_path")
-        if applied_image_path and os.path.exists(applied_image_path):
-            real_img = load_image(applied_image_path)
-            image_input = generate_gaussian_noise_image(real_img)
+        real_img = _load_required_image(unit, applied_image_path)
+        image_input = generate_gaussian_noise_image(real_img, seed=stable_seed(unit["unit_id"]))
+
+    else:
+        raise ValueError(f"Unknown condition: {condition}")
 
     # Step 2: Build the prompt
     prompt = build_translation_prompt(source_text, surrounding_context, target_lang, condition)
 
-    # Step 3: Model execution (Mock placeholder when without GPU; live forward pass on A100)
-    hypothesis = f"[{condition.upper()} {target_lang.upper()} translation of: '{source_text}']"
+    # Step 3: Model execution
+    if dry_run:
+        hypothesis = f"[{condition.upper()} {target_lang.upper()} translation of: '{source_text}']"
+    else:
+        hypothesis = generate_translation(model_name, prompt, image_input)
 
     return {
         "unit_id": unit.get("unit_id"),
@@ -130,9 +148,10 @@ def run_inference_single_unit(
         "target_lang": target_lang,
         "source_text": source_text,
         "hypothesis": hypothesis,
+        "is_placeholder": dry_run,
         "applied_image": applied_image_path,
         "phenomena": unit.get("phenomena", []),
-        "text_image_relation": unit.get("text_image_relation", "helpful")
+        "text_image_relation": unit.get("text_image_relation", "unannotated")
     }
 
 
@@ -143,22 +162,31 @@ def main():
     parser = argparse.ArgumentParser(
         description="Run VLM Multimodal Comic Translation across 4 Visual Conditions."
     )
-    parser.add_argument("--data", type=str, default="data/annotations/sample.json",
+    parser.add_argument("--data", type=str, default="data/annotations/pilot_samples.json",
                         help="Path to dataset JSON annotations file.")
     parser.add_argument("--model", type=str, default="Qwen/Qwen2.5-VL-7B-Instruct",
                         help="Model ID (e.g. Qwen/Qwen2.5-VL-7B-Instruct, meta-llama/Llama-3.2-11B-Vision-Instruct, gpt-4o).")
     parser.add_argument("--conditions", nargs="+",
                         default=["text_only", "correct_image", "mismatched_image", "noise_image"],
+                        choices=["text_only", "correct_image", "mismatched_image", "noise_image"],
                         help="List of conditions to run.")
     parser.add_argument("--target_lang", type=str, default="es", choices=["es", "fr"],
                         help="Target language: 'es' (Spanish) or 'fr' (French).")
     parser.add_argument("--output_dir", type=str, default="outputs/qwen2.5_vl_7b",
                         help="Directory where output prediction JSONs will be saved.")
+    parser.add_argument("--image_pool", type=str, default="data/pilot/*/pages/*.jpg",
+                        help="Glob of extra images to draw mismatched images from.")
+    parser.add_argument("--dry_run", action="store_true",
+                        help="Write clearly marked placeholder translations instead of running a model.")
     parser.add_argument("--wandb", action="store_true", default=False,
                         help="Enable Weights & Biases logging.")
     parser.add_argument("--wandb_project", type=str, default="comic-vlm-translation",
                         help="W&B Project name.")
     args = parser.parse_args()
+    if args.dry_run and args.wandb:
+        parser.error("--dry_run output is placeholder text and cannot be logged to W&B.")
+    if not os.path.exists(args.data):
+        parser.error(f"dataset not found: {args.data}")
 
     os.makedirs(args.output_dir, exist_ok=True)
     print("=" * 70)
@@ -188,26 +216,14 @@ def main():
         except Exception as e:
             print(f"[W&B Warning] Could not initialize W&B ({e}). Continuing in local logging mode.")
 
-    # Load units from --data JSON if available, otherwise fall back to a sample unit
-    if os.path.exists(args.data):
-        with open(args.data, "r", encoding="utf-8") as f:
-            units = json.load(f)
-        print(f"[Dataset] Loaded {len(units)} unit(s) from {args.data}")
-    else:
-        print(f"[Dataset Warning] {args.data} not found; using built-in sample unit.")
-        units = [{
-            "unit_id": "dcm_black_terror_p04_pan02_b01",
-            "gold_transcription": "Look out, Bob! He has a knife!",
-            "previous_context": "Behind you!",
-            "next_context": "I got him!",
-            "panel_image_path": "data/crops/sample_panel.jpg",
-            "text_image_relation": "necessary",
-            "phenomena": ["gender", "deixis"]
-        }]
+    with open(args.data, "r", encoding="utf-8") as f:
+        units = json.load(f)
+    print(f"[Dataset] Loaded {len(units)} unit(s) from {args.data}")
 
-    all_image_paths = sorted({
-        u["panel_image_path"] for u in units if u.get("panel_image_path")
-    })
+    all_image_paths = sorted(
+        {u["panel_image_path"] for u in units if u.get("panel_image_path")}
+        | {path.replace(os.sep, "/") for path in glob.glob(args.image_pool)}
+    )
 
     all_results = {}
     table_rows = []
@@ -222,6 +238,7 @@ def main():
                 cond,
                 args.target_lang,
                 all_image_paths=all_image_paths,
+                dry_run=args.dry_run,
             )
             cond_results.append(result)
 
@@ -253,7 +270,8 @@ def main():
         wandb.finish()
         print("[W&B] Successfully logged table and finished run.")
 
-    print(f"\n[SUCCESS] Batch predictions successfully written to: {output_path}")
+    label = "DRY RUN - placeholder text, not model output" if args.dry_run else "SUCCESS"
+    print(f"\n[{label}] Batch predictions written to: {output_path}")
 
 
 if __name__ == "__main__":
