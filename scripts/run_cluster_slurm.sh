@@ -29,6 +29,8 @@
 #SBATCH --mem=32G
 #SBATCH --time=02:00:00
 
+set -eo pipefail
+
 echo "=========================================================="
 echo "Job Started: $(date)"
 echo "Node:        $(hostname)"
@@ -49,12 +51,11 @@ python -c "import torch; print(f'CUDA Available: {torch.cuda.is_available()} | D
 # 4. Create directories for logs and predictions
 mkdir -p logs outputs/qwen2.5_vl_7b outputs/llama_vision_11b
 
-# 5. Run Publication Benchmark across all RQs and live stream metrics to W&B
-echo "Running Publication Benchmark and Streaming Live Metrics to W&B..."
-python run_benchmark.py --wandb
+# 5. Run inference, then score the predictions (stops here until inference is implemented)
+python -m src.pipelines.vlm_end_to_end --data data/annotations/pilot_forbidden_glamour.json --wandb
+python run_benchmark.py --data data/annotations/pilot_forbidden_glamour.json --wandb
 
-# 6. Detailed Tier 1 & Tier 2 Model Inference Runs (Optional for per-bubble logging)
-# python -m src.pipelines.vlm_end_to_end --model Qwen/Qwen2.5-VL-7B-Instruct --wandb
+# 6. Tier 2 model (optional)
 # python -m src.pipelines.vlm_end_to_end --model meta-llama/Llama-3.2-11B-Vision-Instruct --wandb
 
 echo "=========================================================="

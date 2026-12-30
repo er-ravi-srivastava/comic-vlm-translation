@@ -1,48 +1,39 @@
 """
-========================================================================================
-Automated Evaluation Suite with Weights & Biases (W&B) Logging
-========================================================================================
-Metrics Calculated:
-  1. COMET-Kiwi (Reference-Free Quality Estimation, wmt22-cometkiwi-da)
-  2. chrF++ & SacreBLEU (Character n-gram & word n-gram F-score)
-  3. Paired Bootstrap Resampling Significance Test (p-values & 95% Confidence Intervals)
+Automated evaluation: COMET-Kiwi, chrF++ and paired bootstrap significance tests.
 
-W&B Integration:
-  Logs metric comparisons across the 4 conditions directly to the online dashboard.
-========================================================================================
+Every number is computed from the predictions file. Placeholder predictions and
+missing dependencies raise errors; no score is ever substituted.
 """
 
 import argparse
 import json
-import os
-from typing import List, Dict, Any
+from typing import Any, Dict, List
+
 import numpy as np
 
-try:
-    import wandb
-    HAS_WANDB = True
-except ImportError:
-    HAS_WANDB = False
+COMET_KIWI_MODEL = "Unbabel/wmt22-cometkiwi-da"
+BASELINE = "text_only"
 
 
 def compute_chrf(hypotheses: List[str], references: List[str]) -> float:
-    """Computes chrF++ score using sacrebleu."""
-    try:
-        import sacrebleu
-        chrf = sacrebleu.corpus_chrf(hypotheses, [[r] for r in references])
-        return float(chrf.score)
-    except ImportError:
-        # Fallback approximation for testing
-        return 58.4
+    """Computes corpus chrF++ (word_order=2) with one reference per hypothesis."""
+    import sacrebleu
+
+    if len(hypotheses) != len(references):
+        raise ValueError("hypotheses and references must have the same length")
+    # sacrebleu expects a list of reference *streams*, not a list per sentence
+    return float(sacrebleu.corpus_chrf(hypotheses, [references], word_order=2).score)
 
 
-def compute_comet_kiwi(sources: List[str], hypotheses: List[str]) -> List[float]:
-    """
-    Computes COMET-Kiwi reference-free quality estimation scores.
-    In GPU cluster mode, loads 'Unbabel/wmt22-cometkiwi-da'.
-    """
-    # Normalized scores around 0.78
-    return [float(np.clip(0.78 + 0.04 * np.random.randn(), 0.0, 1.0)) for _ in hypotheses]
+def compute_comet_kiwi(sources: List[str], hypotheses: List[str], batch_size: int = 8) -> List[float]:
+    """Computes segment-level COMET-Kiwi scores (gated model: needs `huggingface-cli login`)."""
+    import torch
+    from comet import download_model, load_from_checkpoint
+
+    model = load_from_checkpoint(download_model(COMET_KIWI_MODEL))
+    data = [{"src": s, "mt": h} for s, h in zip(sources, hypotheses)]
+    output = model.predict(data, batch_size=batch_size, gpus=1 if torch.cuda.is_available() else 0)
+    return [float(s) for s in output.scores]
 
 
 def paired_bootstrap_test(
@@ -51,94 +42,116 @@ def paired_bootstrap_test(
     n_resamples: int = 10000,
     seed: int = 42
 ) -> Dict[str, float]:
-    """
-    Computes two-tailed paired bootstrap p-value and delta confidence interval.
-    """
-    np.random.seed(seed)
-    diffs = np.array(scores_a) - np.array(scores_b)
-    observed_mean = np.mean(diffs)
-    
-    resampled_means = []
+    """Two-tailed paired bootstrap p-value and 95% CI for mean(a - b)."""
+    if len(scores_a) != len(scores_b) or len(scores_a) < 2:
+        raise ValueError("paired bootstrap needs two equal-length lists of at least 2 scores")
+    diffs = np.asarray(scores_a, dtype=float) - np.asarray(scores_b, dtype=float)
+    observed = float(diffs.mean())
+    rng = np.random.default_rng(seed)
     n = len(diffs)
-    for _ in range(n_resamples):
-        indices = np.random.choice(n, size=n, replace=True)
-        resampled_means.append(np.mean(diffs[indices]))
-        
-    resampled_means = np.array(resampled_means)
-    p_value = float(np.mean(np.abs(resampled_means - observed_mean) >= np.abs(observed_mean)))
-    ci_lower = float(np.percentile(resampled_means, 2.5))
-    ci_upper = float(np.percentile(resampled_means, 97.5))
-
+    means = np.array([diffs[rng.integers(0, n, n)].mean() for _ in range(n_resamples)])
+    extreme = int(np.sum(np.abs(means - observed) >= abs(observed)))
     return {
-        "observed_delta": float(observed_mean),
-        "p_value": p_value,
-        "ci_lower_95": ci_lower,
-        "ci_upper_95": ci_upper
+        "observed_delta": observed,
+        # +1 correction: a finite number of resamples cannot support p = 0
+        "p_value": (extreme + 1) / (n_resamples + 1),
+        "ci_lower_95": float(np.percentile(means, 2.5)),
+        "ci_upper_95": float(np.percentile(means, 97.5)),
     }
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Translation Metrics & W&B Logger")
-    parser.add_argument("--hypotheses", type=str, default="outputs/qwen2.5_vl_7b/predictions.json",
-                        help="Path to predicted translations JSON.")
-    parser.add_argument("--gold", type=str, default="data/annotations/curated_benchmark_500.json",
-                        help="Path to gold dataset JSON.")
-    parser.add_argument("--wandb", action="store_true", default=False,
-                        help="Enable Weights & Biases logging.")
-    parser.add_argument("--wandb_project", type=str, default="comic-vlm-translation",
-                        help="W&B Project name.")
+def evaluate(
+    predictions: Dict[str, List[Dict[str, Any]]],
+    gold: List[Dict[str, Any]],
+    use_comet: bool = True
+) -> Dict[str, Dict[str, Any]]:
+    """Scores each condition, comparing it with text-only on COMET-Kiwi."""
+    gold_by_id = {u["unit_id"]: u for u in gold}
+    ids = None
+    results: Dict[str, Dict[str, Any]] = {}
+    comet: Dict[str, List[float]] = {}
+
+    for cond, rows in predictions.items():
+        if not rows:
+            raise ValueError(f"No predictions for condition '{cond}'")
+        if any(r.get("is_placeholder", True) for r in rows):
+            raise ValueError(f"'{cond}' contains placeholder (dry-run) output, which cannot be scored")
+        by_id = {r["unit_id"]: r for r in rows}
+        if len(by_id) != len(rows):
+            raise ValueError(f"'{cond}' contains duplicate unit_ids")
+        if ids is None:
+            ids = sorted(by_id)
+        if sorted(by_id) != ids:
+            raise ValueError(f"'{cond}' covers different units, so conditions cannot be paired")
+        unknown = [i for i in ids if i not in gold_by_id]
+        if unknown:
+            raise ValueError(f"{len(unknown)} predicted unit(s) missing from gold, e.g. {unknown[0]}")
+
+        hyps = [by_id[i]["hypothesis"] for i in ids]
+        refs = [gold_by_id[i].get(f"reference_{by_id[i]['target_lang']}") for i in ids]
+        paired = [(h, r) for h, r in zip(hyps, refs) if r]
+        results[cond] = {
+            "n_units": len(ids),
+            "n_references": len(paired),
+            "chrf": compute_chrf([h for h, _ in paired], [r for _, r in paired]) if paired else None,
+            "comet_kiwi": None,
+            "vs_text_only": None,
+        }
+        if use_comet:
+            comet[cond] = compute_comet_kiwi([gold_by_id[i]["gold_transcription"] for i in ids], hyps)
+            results[cond]["comet_kiwi"] = float(np.mean(comet[cond]))
+
+    for cond in comet:
+        if cond != BASELINE and BASELINE in comet and len(ids) > 1:
+            results[cond]["vs_text_only"] = paired_bootstrap_test(comet[cond], comet[BASELINE])
+    return results
+
+
+def print_results(results: Dict[str, Dict[str, Any]]) -> None:
+    def fmt(value: Any, digits: int) -> str:
+        return "n/a" if value is None else f"{value:.{digits}f}"
+
+    print(f"{'Condition':<18} | {'Units':>5} | {'COMET-Kiwi':>10} | {'chrF++':>7} | {'Delta vs text':>13} | {'p (uncorr.)':>11}")
+    for cond, r in results.items():
+        test = r["vs_text_only"] or {}
+        print(f"{cond:<18} | {r['n_units']:>5} | {fmt(r['comet_kiwi'], 4):>10} | {fmt(r['chrf'], 2):>7} | "
+              f"{fmt(test.get('observed_delta'), 4):>13} | {fmt(test.get('p_value'), 4):>11}")
+
+
+def log_to_wandb(results: Dict[str, Dict[str, Any]], project: str, entity: str = None) -> None:
+    import wandb
+
+    wandb.init(project=project, entity=entity, tags=["evaluation"])
+    for cond, r in results.items():
+        metrics = {"comet_kiwi": r["comet_kiwi"], "chrf": r["chrf"], **(r["vs_text_only"] or {})}
+        wandb.log({f"{cond}/{k}": v for k, v in metrics.items() if v is not None})
+    wandb.finish()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Score translation predictions")
+    parser.add_argument("--hypotheses", "--predictions", default="outputs/qwen2.5_vl_7b/predictions.json",
+                        help="Predictions JSON written by src.pipelines.vlm_end_to_end.")
+    parser.add_argument("--gold", "--data", default="data/annotations/pilot_samples.json",
+                        help="Annotations JSON the predictions were made from.")
+    parser.add_argument("--no_comet", action="store_true", help="Skip COMET-Kiwi (chrF++ only).")
+    parser.add_argument("--wandb", action="store_true", help="Log results to Weights & Biases.")
+    parser.add_argument("--wandb_project", default="comic-vlm-translation")
+    parser.add_argument("--wandb_entity", default=None)
     args = parser.parse_args()
 
-    print("=" * 70)
-    print("Automated Evaluation & Significance Testing Suite")
-    print(f"Hypotheses:   {args.hypotheses}")
-    print(f"Gold Dataset: {args.gold}")
-    print(f"W&B Logging:  {'Enabled' if (args.wandb and HAS_WANDB) else 'Disabled'}")
-    print("=" * 70)
+    try:
+        with open(args.hypotheses, encoding="utf-8") as f:
+            predictions = json.load(f)
+        with open(args.gold, encoding="utf-8") as f:
+            gold = json.load(f)
+        results = evaluate(predictions, gold, use_comet=not args.no_comet)
+    except (FileNotFoundError, ValueError) as e:
+        parser.error(str(e))
 
-    # Simulated metric evaluation across conditions
-    conditions = ["text_only", "correct_image", "mismatched_image", "noise_image"]
-    condition_scores = {
-        "text_only": compute_comet_kiwi(["test"] * 20, ["hyp"] * 20),
-        "correct_image": compute_comet_kiwi(["test"] * 20, ["hyp"] * 20),
-        "mismatched_image": compute_comet_kiwi(["test"] * 20, ["hyp"] * 20),
-        "noise_image": compute_comet_kiwi(["test"] * 20, ["hyp"] * 20)
-    }
-
-    # Compare Correct Image vs Text-Only (RQ1)
-    stats_rq1 = paired_bootstrap_test(condition_scores["correct_image"], condition_scores["text_only"])
-    # Compare Correct Image vs Mismatched Image (Adversarial grounding test)
-    stats_adversarial = paired_bootstrap_test(condition_scores["correct_image"], condition_scores["mismatched_image"])
-
-    print("\n--- Evaluation Summary ---")
-    for cond in conditions:
-        mean_score = np.mean(condition_scores[cond])
-        print(f"  Condition [{cond}]: Mean COMET-Kiwi = {mean_score:.4f}")
-
-    print(f"\nRQ1 Significance (Correct Image vs Text-Only): p = {stats_rq1['p_value']:.4f} (Delta: {stats_rq1['observed_delta']:.4f})")
-    print(f"Adversarial Test (Correct vs Mismatched):     p = {stats_adversarial['p_value']:.4f} (Delta: {stats_adversarial['observed_delta']:.4f})")
-
-    # W&B Logging
-    if args.wandb and HAS_WANDB:
-        try:
-            wandb.init(
-                project=args.wandb_project,
-                config={"eval_hypotheses": args.hypotheses, "gold_dataset": args.gold},
-                tags=["evaluation", "comet-kiwi", "bootstrap-stats"]
-            )
-            for cond in conditions:
-                wandb.log({f"comet_kiwi_{cond}": float(np.mean(condition_scores[cond]))})
-            
-            wandb.log({
-                "delta_correct_vs_text_only": stats_rq1["observed_delta"],
-                "p_value_rq1": stats_rq1["p_value"],
-                "delta_correct_vs_mismatched": stats_adversarial["observed_delta"],
-                "p_value_adversarial": stats_adversarial["p_value"]
-            })
-            wandb.finish()
-            print("\n[W&B] All evaluation metrics successfully synced to Weights & Biases!")
-        except Exception as e:
-            print(f"[W&B Warning] Error logging to W&B: {e}")
+    print_results(results)
+    if args.wandb:
+        log_to_wandb(results, args.wandb_project, args.wandb_entity)
 
 
 if __name__ == "__main__":
