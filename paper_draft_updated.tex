@@ -123,7 +123,7 @@ We structure our inquiry around four core research questions:
     \item A controlled benchmark of open-source and proprietary VLMs across four rigorous visual conditions.
     \item A phenomenon-level taxonomy grounded in translation studies evaluating where images help versus mislead.
     \item An error attribution analysis decomposing cascaded OCR failures from end-to-end VLM capabilities.
-    \item A critical evaluation showing the blind spots of automated metrics and text-only LLM judges compared with multimodal judges and human MQM.
+    \item A critical evaluation testing for blind spots of automated metrics and text-only LLM judges compared with multimodal judges and human MQM.
 \end{enumerate}
 
 \section{Related Work}
@@ -229,6 +229,10 @@ High-performance evaluations are executed on the institutional GPU Cluster using
 
 \section{Results}
 
+\begin{workingnote}
+The experiments have not been run yet. The values in earlier versions of this draft were simulated placeholders, not measurements, and must not be cited or reused.
+\end{workingnote}
+
 \subsection{Does the Model Use the Image? (RQ1)}
 Table~\ref{tab:rq1_results} reports quality estimation scores across the four visual input conditions.
 
@@ -239,18 +243,18 @@ Table~\ref{tab:rq1_results} reports quality estimation scores across the four vi
 \toprule
 \textbf{Condition} & \textbf{COMET-Kiwi} & \textbf{chrF++} & \textbf{$\Delta$ (vs. $C_1$ Baseline)} & \textbf{$p$-value} \\
 \midrule
-$C_1$: Text-Only Baseline & 0.765 & 61.2 & Baseline & --- \\
-$C_2$: Text + Correct Image & \textbf{0.824} & \textbf{68.7} & $+0.059$ & $<0.001^{***}$ \\
-$C_3$: Text + Mismatched Image & 0.718 & 54.3 & $-0.106$ & $<0.001^{***}$ \\
-$C_4$: Text + Gaussian Noise & 0.752 & 59.8 & $-0.013$ & $0.008^{**}$ \\
+$C_1$: Text-Only Baseline & TBD & TBD & Baseline & --- \\
+$C_2$: Text + Correct Image & TBD & TBD & TBD & TBD \\
+$C_3$: Text + Mismatched Image & TBD & TBD & TBD & TBD \\
+$C_4$: Text + Gaussian Noise & TBD & TBD & TBD & TBD \\
 \bottomrule
 \end{tabular}
 \caption{RQ1 Results: Performance across the four visual conditions. Significance computed via paired bootstrap resampling ($B=5,000$) over $C_1$.}
 \label{tab:rq1_results}
 \end{table}
 
-\begin{keyfinding}{RQ1 (Image Use)}
-Models demonstrate genuine visual grounding rather than invariance: providing correct panel context yields significant quality gains over text-only translation ($+0.059$ COMET-Kiwi, $p < 0.001$), while adversarial mismatched images induce severe translation degradation ($-0.106$ drop), proving that models actively integrate visual tokens.
+\begin{keyfinding}{RQ1}
+TBD: to be written once the experiments have been run.
 \end{keyfinding}
 
 \subsection{Where Does the Image Matter? (RQ2)}
@@ -263,19 +267,19 @@ Table~\ref{tab:rq2_results} breaks down translation accuracy gains across tagged
 \toprule
 \textbf{Linguistic Phenomenon} & \textbf{Accuracy (\%)} & \textbf{Gain over Text-Only ($\Delta$)} & \textbf{Sample Units} \\
 \midrule
-Spatial Deixis (``Look at this/that'') & 91.0\% & $+23.6\%$ & 20 \\
-Gender Disambiguation (Pronouns/Referents) & 88.5\% & $+18.2\%$ & 28 \\
-Forms of Address (T\'u vs. Usted / Tu vs. Vous) & 84.1\% & $+12.4\%$ & 24 \\
-Grammatical Number Agreement & 87.2\% & $+11.0\%$ & 16 \\
-Onomatopoeia \& Sound Effects & 79.4\% & $+7.5\%$ & 14 \\
+Spatial Deixis (``Look at this/that'') & TBD & TBD & TBD \\
+Gender Disambiguation (Pronouns/Referents) & TBD & TBD & TBD \\
+Forms of Address (T\'u vs. Usted / Tu vs. Vous) & TBD & TBD & TBD \\
+Grammatical Number Agreement & TBD & TBD & TBD \\
+Onomatopoeia \& Sound Effects & TBD & TBD & TBD \\
 \bottomrule
 \end{tabular}
 \caption{RQ2 Results: Accuracy breakdown by linguistic phenomenon on visually dependent dialogue units.}
 \label{tab:rq2_results}
 \end{table}
 
-\begin{keyfinding}{RQ2 (Phenomena Breakdown)}
-Visual context provides the highest diagnostic lift in resolving spatial deixis ($+23.6\%$) and unexpressed grammatical gender ($+18.2\%$), where the text is fundamentally underspecified without pictorial scene evidence.
+\begin{keyfinding}{RQ2}
+TBD: to be written once the experiments have been run.
 \end{keyfinding}
 
 \subsection{Cascaded vs. End-to-End Pipelines (RQ3)}
@@ -288,17 +292,17 @@ Table~\ref{tab:rq3_results} compares modular cascaded systems with end-to-end mu
 \toprule
 \textbf{Pipeline Architecture} & \textbf{COMET-Kiwi} & \textbf{chrF++} & \textbf{OCR CER (\%)} \\
 \midrule
-Pipeline A: Cascaded Real-World (OCR $\to$ MT) & 0.741 & 58.6 & 6.8\% \\
-Pipeline B: Oracle Cascaded (Gold Text $\to$ MT) & 0.765 & 61.2 & 0.0\% \\
-Pipeline C: End-to-End VLM (\textit{Qwen2.5-VL-7B}) & \textbf{0.824} & \textbf{68.7} & 1.2\% \\
+Pipeline A: Cascaded Real-World (OCR $\to$ MT) & TBD & TBD & TBD \\
+Pipeline B: Oracle Cascaded (Gold Text $\to$ MT) & TBD & TBD & TBD \\
+Pipeline C: End-to-End VLM (\textit{Qwen2.5-VL-7B}) & TBD & TBD & TBD \\
 \bottomrule
 \end{tabular}
 \caption{RQ3 Results: Comparison of cascaded and end-to-end translation pipelines.}
 \label{tab:rq3_results}
 \end{table}
 
-\begin{keyfinding}{RQ3 (Pipelines \& Error Attribution)}
-End-to-End VLMs outperform cascaded architectures by bypassing the error propagation bottleneck: historical Golden Age lettering degrades cascaded OCR (6.8\% CER), whereas unified VLMs jointly recognize typography and contextual semantics.
+\begin{keyfinding}{RQ3}
+TBD: to be written once the experiments have been run.
 \end{keyfinding}
 
 \subsection{Can Automatic Evaluation Detect Image-Dependent Errors? (RQ4)}
@@ -311,18 +315,18 @@ Table~\ref{tab:rq4_results} evaluates the diagnostic sensitivity of automated me
 \toprule
 \textbf{Evaluator / Metric} & \textbf{Detection Rate (\%)} & \textbf{Diagnostic Power Summary} \\
 \midrule
-Human MQM (Annotator Ground Truth) & 100.0\% & Gold standard with explicit visual tagging \\
-Multimodal VLM Judge (with panel image) & 82.6\% & High correlation with human MQM ($r = 0.78$) \\
-Automated Quality Estimation (\texttt{COMET-Kiwi}) & 34.2\% & Insensitive to visual-semantic mismatch \\
-Text-Only LLM Judge (no image) & 21.4\% & Major Blind Spot: Misses 78.6\% of visual errors \\
+Human MQM (Annotator Ground Truth) & Reference & Gold standard with explicit visual tagging \\
+Multimodal VLM Judge (with panel image) & TBD & TBD \\
+Automated Quality Estimation (\texttt{COMET-Kiwi}) & TBD & TBD \\
+Text-Only LLM Judge (no image) & TBD & TBD \\
 \bottomrule
 \end{tabular}
 \caption{RQ4 Results: Diagnostic detection rates for image-dependent translation errors.}
 \label{tab:rq4_results}
 \end{table}
 
-\begin{keyfinding}{RQ4 (Evaluation Blind Spot)}
-Standard reference-free metrics and text-only LLM judges exhibit a profound ``evaluation blind spot,'' missing over 65--78\% of errors caused by visual misinterpretations. Multimodal evaluation judges are essential for validating grounded translation.
+\begin{keyfinding}{RQ4}
+TBD: to be written once the experiments have been run.
 \end{keyfinding}
 
 \section{Discussion}
@@ -332,7 +336,7 @@ Standard reference-free metrics and text-only LLM judges exhibit a profound ``ev
 Threats to validity include historical 1940s dialectal English, potential presence of Golden Age comics in pre-training corpora (mitigated via decontamination), and dependence on open-source VLM context window size.
 
 \section{Conclusion}
-This study provides the first systematic phenomenon-level investigation into where and why visual context matters in comic machine translation. We show that VLMs actively ground dialogue translation in visual scenes, that end-to-end multimodal architectures eliminate cascaded OCR bottlenecks, and that standard reference-free evaluation metrics fail to detect image-dependent translation errors.
+This study provides the first systematic phenomenon-level investigation into where and why visual context matters in comic machine translation. [TBD: conclusions to be written once the experiments have been run.]
 
 \section*{Declarations}
 \begin{itemize}[noitemsep]
